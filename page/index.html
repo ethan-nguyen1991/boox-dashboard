@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>Dashboard</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+  #dash { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+</style>
+</head>
+<body>
+<img id="dash" alt="">
+<script>
+  // Boox Poke 3 dashboard page. Hosted next to dashboard.png on GitHub Pages.
+  // Tap the screen: go full screen and refresh the image right away.
+
+  var IMAGE_URL = "dashboard.png";     // relative to this page
+  var DAY_REFRESH_MIN = 15;            // minutes between updates, daytime
+  var NIGHT_REFRESH_MIN = 60;          // minutes between updates, night (saves battery)
+  var NIGHT_START_HOUR = 0;            // night = [start, end) in device local time
+  var NIGHT_END_HOUR = 8;
+  var FULL_RELOAD_EVERY = 8;           // full page reload every N updates (clears e-ink ghosting)
+
+  var MS_PER_MIN = 60000;
+  var img = document.getElementById("dash");
+  var updateCount = 0;
+  var wakeLock = null;
+
+  function isNight() {
+    var hour = new Date().getHours();
+    return hour >= NIGHT_START_HOUR && hour < NIGHT_END_HOUR;
+  }
+
+  function loadImage() {
+    // Cache-busting query; keep the old image on screen if the download fails.
+    var next = new Image();
+    next.onload = function () { img.src = next.src; };
+    next.src = IMAGE_URL + "?t=" + Date.now();
+  }
+
+  function requestWakeLock() {
+    // Keeps the screen on where the browser supports it; ignored otherwise.
+    if (!("wakeLock" in navigator)) { return; }
+    navigator.wakeLock.request("screen")
+      .then(function (lock) { wakeLock = lock; })
+      .catch(function () { wakeLock = null; });
+  }
+
+  function enterFullscreen() {
+    var root = document.documentElement;
+    var request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (request && !document.fullscreenElement) {
+      try { request.call(root); } catch (e) { /* fullscreen not allowed, ignore */ }
+    }
+  }
+
+  function scheduleNext() {
+    var minutes = isNight() ? NIGHT_REFRESH_MIN : DAY_REFRESH_MIN;
+    setTimeout(tick, minutes * MS_PER_MIN);
+  }
+
+  function tick() {
+    updateCount += 1;
+    if (updateCount % FULL_RELOAD_EVERY === 0) {
+      location.reload();
+      return;
+    }
+    loadImage();
+    scheduleNext();
+  }
+
+  loadImage();
+  requestWakeLock();
+  scheduleNext();
+
+  document.addEventListener("click", function () {
+    enterFullscreen();
+    requestWakeLock();
+    loadImage();
+  });
+  window.addEventListener("online", loadImage);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) { requestWakeLock(); loadImage(); }
+  });
+</script>
+</body>
+</html>
